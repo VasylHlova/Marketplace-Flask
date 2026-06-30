@@ -18,23 +18,23 @@ class AuthService:
         self._user_repo = user_repo
         self._token_repo = token_repo
 
-    async def _save_refresh_token(
+    def _save_refresh_token(
         self, user_id: str | uuid.UUID, token: str, expire: datetime.datetime
     ) -> None:
         time_delta = expire - datetime.datetime.now(datetime.UTC)
         ttl_seconds = int(time_delta.total_seconds())
         decoded_payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
         redis_key = f"refresh_token:{user_id}:{decoded_payload['jti']}"
-        await self._token_repo.save_token(key=redis_key, ttl_seconds=ttl_seconds)
+        self._token_repo.save_token(key=redis_key, ttl_seconds=ttl_seconds)
 
-    async def authenticate(self, email: str, password: str) -> User:
-        db_user = await self._user_repo.get_by_email(email)
+    def authenticate(self, email: str, password: str) -> User:
+        db_user = self._user_repo.get_by_email(email)
         if not db_user:
             logger.warning(f"Authentication failed: User not found ({email})")
             LOGIN_ATTEMPTS.labels(status="error_not_found").inc()
             raise UnauthorizedError("User not found")
 
-        verified = await to_thread.run_sync(lambda: verify_password(password, db_user.password))
+        verified = to_thread.run_sync(lambda: verify_password(password, db_user.password))
         if not verified:
             logger.warning(f"Authentication failed: Invalid credentials ({email})")
             LOGIN_ATTEMPTS.labels(status="error_invalid_credentials").inc()
@@ -44,19 +44,19 @@ class AuthService:
         LOGIN_ATTEMPTS.labels(status="success").inc()
         return db_user
 
-    async def login(self, email: str, password: str) -> tuple[str, str]:
+    def login(self, email: str, password: str) -> tuple[str, str]:
         logger.info(f"Logging in user: {email}")
-        user = await self.authenticate(email, password)
+        user = self.authenticate(email, password)
 
         access_token = create_access_token(
             user.id, expires_delta=datetime.timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
         )
         refresh_token, expire = create_refresh_token(str(user.id))
-        await self._save_refresh_token(user_id=user.id, token=refresh_token, expire=expire)
+        self._save_refresh_token(user_id=user.id, token=refresh_token, expire=expire)
 
         return (access_token, refresh_token)
 
-    async def refresh(self, token: str) -> tuple[str, str]:
+    def refresh(self, token: str) -> tuple[str, str]:
         try:
             decoded_jwt = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
             if decoded_jwt.get("type") != "refresh":
@@ -70,22 +70,22 @@ class AuthService:
 
         logger.info(f"Refreshing token for user: {user_id}")
         redis_key = f"refresh_token:{user_id}:{jti}"
-        token_exists = await self._token_repo.get_token(redis_key)
+        token_exists = self._token_repo.get_token(redis_key)
         if not token_exists:
             logger.warning(f"Refresh token revoked or reused for user: {user_id}")
             raise UnauthorizedError("Refresh token revoked or reused")
-        await self._token_repo.delete_token(redis_key)
+        self._token_repo.delete_token(redis_key)
         refresh_token, expire = create_refresh_token(user_id)
-        await self._save_refresh_token(user_id=user_id, token=refresh_token, expire=expire)
+        self._save_refresh_token(user_id=user_id, token=refresh_token, expire=expire)
         access_token = create_access_token(
             user_id, expires_delta=datetime.timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
         )
         return (access_token, refresh_token)
 
-    async def logout(self, token: str) -> None:
+    def logout(self, token: str) -> None:
         decoded_jwt = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
         user_id = decoded_jwt.get("sub")
         jti = decoded_jwt.get("jti")
         logger.info(f"User logged out: {user_id}")
         redis_key = f"refresh_token:{user_id}:{jti}"
-        await self._token_repo.delete_token(redis_key)
+        self._token_repo.delete_token(redis_key)

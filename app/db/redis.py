@@ -1,4 +1,4 @@
-from redis.asyncio import Redis
+from redis import Redis
 
 from app.core.config import settings
 

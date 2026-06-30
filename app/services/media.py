@@ -13,16 +13,16 @@ class MediaService:
         "chats": "chat",
     }
 
-    async def generate_presigned_upload_post(self, object_name: str, file_type: str) -> dict:
+    def generate_presigned_upload_post(self, object_name: str, file_type: str) -> dict:
         logger.info(f"Generating presigned upload post for object: {object_name} with type: {file_type}")
         max_size = settings.VIDEO_MAX_SIZE if file_type.startswith("video/") else settings.IMAGE_MAX_SIZE
-        async with minio_session.client(
+        with minio_session.client(
             "s3",
             endpoint_url=settings.MINIO_URL,
             aws_access_key_id=settings.MINIO_ROOT_USER,
             aws_secret_access_key=settings.MINIO_ROOT_PASSWORD,
         ) as client:
-            return await client.generate_presigned_post(
+            return client.generate_presigned_post(
                 Bucket=settings.MINIO_BUCKET_NAME,
                 Key=object_name,
                 Fields={"Content-Type": file_type},
@@ -30,21 +30,21 @@ class MediaService:
                 ExpiresIn=settings.PRSIGNED_URL_TTL,
             )
 
-    async def upload_file(self, object_name: str, file_data: bytes, file_type: str) -> str:
+    def upload_file(self, object_name: str, file_data: bytes, file_type: str) -> str:
         logger.info(f"Uploading file {object_name} to minio")
-        async with minio_session.client(
+        with minio_session.client(
             "s3",
             endpoint_url=settings.MINIO_URL,
             aws_access_key_id=settings.MINIO_ROOT_USER,
             aws_secret_access_key=settings.MINIO_ROOT_PASSWORD,
         ) as client:
-            await client.put_object(
+            client.put_object(
                 Bucket=settings.MINIO_BUCKET_NAME, Key=object_name, Body=file_data, ContentType=file_type
             )
             public_url = f"{settings.MINIO_PUBLIC_URL}/{settings.MINIO_BUCKET_NAME}/{object_name}"
             return public_url
 
-    async def process_webhook_payload(self, payload: dict) -> None:
+    def process_webhook_payload(self, payload: dict) -> None:
         logger.info("Processing webhook payload from MinIO")
         records = payload.get("Records", [])
         if not records:

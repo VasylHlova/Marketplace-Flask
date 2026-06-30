@@ -1,7 +1,7 @@
 from typing import Any, Generic, cast
 
 from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 from sqlalchemy.orm import InstrumentedAttribute
 from sqlalchemy.orm.attributes import InstrumentedAttribute as IA
 
@@ -9,10 +9,10 @@ from app.repositories.base.protocols import Model
 
 
 class GetAllByFieldMixin(Generic[Model]):
-    session: AsyncSession
+    session: Session
     model: type[Model]
 
-    async def get_all_by_field(
+    def get_all_by_field(
         self, column: IA, value: str, limit: int, offset: int, order_by: Any = None
     ) -> tuple[list[Model], int]:
         base_where = column == value
@@ -22,8 +22,8 @@ class GetAllByFieldMixin(Generic[Model]):
         elif hasattr(self.model, "created_at"):
             created_at_col = cast(InstrumentedAttribute, self.model.created_at)  # type: ignore[attr-defined]
             stmt = stmt.order_by(created_at_col.desc())
-        result = await self.session.execute(stmt.limit(limit=limit).offset(offset=offset))
-        count_result = await self.session.execute(
+        result = self.session.execute(stmt.limit(limit=limit).offset(offset=offset))
+        count_result = self.session.execute(
             select(func.count()).select_from(self.model).where(base_where)
         )
         return (list(result.scalars().all()), count_result.scalar_one())

@@ -22,7 +22,7 @@ class OrderService:
         self.order_item_repo = order_item_repo
         self.product_repo = product_repo
 
-    async def create_order(self, current_user: User, items: list[dict[str, Any]]) -> Order:
+    def create_order(self, current_user: User, items: list[dict[str, Any]]) -> Order:
         logger.info(f"User {current_user.id} is creating an order with {len(items)} items")
         if not items:
             raise BadRequestError("Order must contain at least one item")
@@ -31,7 +31,7 @@ class OrderService:
                 raise BadRequestError("Quantity must be greater than 0")
         products_to_buy: list[tuple[Any, int]] = []
         for item in items:
-            product = await self.product_repo.get_by_id(item["product_id"])
+            product = self.product_repo.get_by_id(item["product_id"])
             if not product:
                 logger.warning(f"Failed to create order: Product {item['product_id']} not found")
                 raise NotFoundError(f"Product {item['product_id']} not found")
@@ -42,19 +42,19 @@ class OrderService:
                 raise BadRequestError(f"Not enough stock for {product.name}. Available: {product.stock}")
             products_to_buy.append((product, item["quantity"]))
         try:
-            order = await self.order_repo.create(
+            order = self.order_repo.create(
                 {"buyer_id": current_user.id, "status": OrderStatus.ACTIVE.value}
             )
             created_items = []
             total_price = 0.0
             for product, quantity in products_to_buy:
-                success = await self.product_repo.decrement_stock(product.id, quantity)
+                success = self.product_repo.decrement_stock(product.id, quantity)
                 if not success:
                     logger.warning(f"Failed to create order: Concurrent order conflict for {product.name}")
                     raise BadRequestError(
                         f"Not enough stock for {product.name} (concurrent order conflict)"
                     )
-                order_item = await self.order_item_repo.create(
+                order_item = self.order_item_repo.create(
                     {
                         "order_id": order.id,
                         "product_id": product.id,
@@ -64,15 +64,15 @@ class OrderService:
                 )
                 created_items.append(order_item)
                 total_price += quantity * product.price
-            await self.order_repo.commit()
+            self.order_repo.commit()
             logger.info(f"Order {order.id} created successfully")
             ORDERS_CREATED.inc()
         except (NotFoundError, BadRequestError):
-            await self.order_repo.roll_back()
+            self.order_repo.roll_back()
             raise
         except Exception as e:
             logger.error(f"Error while creating order: {e}")
-            await self.order_repo.roll_back()
+            self.order_repo.roll_back()
             raise
         order.items = created_items
         send_order_confirmation.delay(
@@ -80,9 +80,9 @@ class OrderService:
         )
         return order
 
-    async def complete_order(self, order_id: str) -> Order:
+    def complete_order(self, order_id: str) -> Order:
         logger.info(f"Completing order: {order_id}")
-        order = await self.order_repo.get_by_id(order_id)
+        order = self.order_repo.get_by_id(order_id)
         if not order:
             logger.warning(f"Cannot complete order: Order {order_id} not found")
             raise NotFoundError("Order not found")
@@ -90,38 +90,38 @@ class OrderService:
             logger.warning(f"Cannot complete order: Order {order_id} is not active")
             raise BadRequestError("Only active orders can be completed")
         try:
-            updated_order = await self.order_repo.update(order, {"status": OrderStatus.COMPLETED.value})
-            await self.order_repo.commit()
+            updated_order = self.order_repo.update(order, {"status": OrderStatus.COMPLETED.value})
+            self.order_repo.commit()
             logger.info(f"Order {order_id} completed successfully")
             ORDERS_COMPLETED.inc()
 
             return updated_order
         except Exception as e:
             logger.error(f"Failed to complete order {order_id}: {e}")
-            await self.order_repo.roll_back()
+            self.order_repo.roll_back()
             raise
 
-    async def get_by_id(self, order_id: str) -> Order:
-        order = await self.order_repo.get_by_id(order_id)
+    def get_by_id(self, order_id: str) -> Order:
+        order = self.order_repo.get_by_id(order_id)
         if not order:
             raise NotFoundError("Order not found")
         return order
 
-    async def get_all_by_buyer(
+    def get_all_by_buyer(
         self, current_user: User, limit: int, offset: int
     ) -> tuple[list[Order], int]:
-        orders, count = await self.order_repo.get_all_by_buyer(
+        orders, count = self.order_repo.get_all_by_buyer(
             buyer_id=str(current_user.id), limit=limit, offset=offset
         )
         return (orders, count)
 
-    async def get_seller_summary(self, seller_id: str) -> dict:
-        summary = await self.order_item_repo.get_seller_summary(seller_id=seller_id)
+    def get_seller_summary(self, seller_id: str) -> dict:
+        summary = self.order_item_repo.get_seller_summary(seller_id=seller_id)
         return {"seller_id": seller_id, **summary}
 
-    async def cancel_order(self, order_id: str) -> Order:
+    def cancel_order(self, order_id: str) -> Order:
         logger.info(f"Canceling order: {order_id}")
-        order = await self.order_repo.get_by_id(order_id)
+        order = self.order_repo.get_by_id(order_id)
         if not order:
             logger.warning(f"Cannot cancel order: Order {order_id} not found")
             raise NotFoundError("Order not found")
@@ -129,20 +129,20 @@ class OrderService:
             logger.warning(f"Cannot cancel order: Order {order_id} is not active")
             raise BadRequestError("Only active orders can be canceled")
         try:
-            order_items = await self.order_item_repo.get_all_by_order_unpaginated(order_id=order.id)
+            order_items = self.order_item_repo.get_all_by_order_unpaginated(order_id=order.id)
             for item in order_items:
-                await self.product_repo.increment_stock(item.product_id, item.quantity)
-            updated_order = await self.order_repo.update(order, {"status": OrderStatus.CANCELED.value})
-            await self.order_repo.commit()
+                self.product_repo.increment_stock(item.product_id, item.quantity)
+            updated_order = self.order_repo.update(order, {"status": OrderStatus.CANCELED.value})
+            self.order_repo.commit()
             logger.info(f"Order {order_id} canceled successfully")
             ORDERS_CANCELED.inc()
             return updated_order
         except (NotFoundError, BadRequestError):
-            await self.order_repo.roll_back()
+            self.order_repo.roll_back()
             raise
         except Exception as e:
             logger.error(f"Failed to cancel order {order_id}: {e}")
-            await self.order_repo.roll_back()
+            self.order_repo.roll_back()
             raise
 
 
@@ -157,11 +157,11 @@ class OrderItemService:
         self.order_item_repo = order_item_repo
         self.product_repo = product_repo
 
-    async def get_items(self, order_id: str, limit: int, offset: int) -> list[OrderItem]:
-        order = await self.order_repo.get_by_id(order_id)
+    def get_items(self, order_id: str, limit: int, offset: int) -> list[OrderItem]:
+        order = self.order_repo.get_by_id(order_id)
         if not order:
             raise NotFoundError("Order not found")
-        items, _ = await self.order_item_repo.get_all_by_order(
+        items, _ = self.order_item_repo.get_all_by_order(
             order_id=order_id, limit=limit, offset=offset
         )
         return items

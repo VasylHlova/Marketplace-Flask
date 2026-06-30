@@ -48,21 +48,19 @@ def get_media_config(mime: str) -> MediaTypeConfig | None:
     return next((cfg for prefix, cfg in MEDIA_TYPE_MAP.items() if mime.startswith(prefix)), None)
 
 
-async def process_media(
+def process_media(
     entity_id: str,
     entity_type: str,
     original_media_path: str,
     storage: StorageClientProtocol,
     repo: MediaRepositoryProtocol,
 ) -> None:
-    from collections.abc import Awaitable
-
     base_prefix = f"{settings.MINIO_PUBLIC_URL}/{settings.MINIO_BUCKET_NAME}/"
     original_key = original_media_path.removeprefix(base_prefix)
 
     with tempfile.TemporaryDirectory() as tmpdir:
         input_path = os.path.join(tmpdir, "input_media")
-        await storage.download(original_key, input_path)
+        storage.download(original_key, input_path)
 
         kind = filetype.guess(input_path)
         if not kind:
@@ -76,17 +74,17 @@ async def process_media(
         output_path = os.path.join(tmpdir, f"output{config.ext}")
         config.processor(input_path, output_path)
 
-        await storage.upload(new_key, output_path, config.mime)
+        storage.upload(new_key, output_path, config.mime)
         new_public_url = f"{settings.MINIO_PUBLIC_URL}/{settings.MINIO_BUCKET_NAME}/{new_key}"
         original_public_url = f"{base_prefix}{original_key}"
 
-        repo_update_map: dict[str, Callable[[], Awaitable[None]]] = {
+        repo_update_map: dict[str, Callable[[], None]] = {
             "product": lambda: repo.update_product_media(entity_id, new_public_url),
             "user": lambda: repo.update_user_avatar(entity_id, new_public_url),
             "chat": lambda: repo.update_chat_media(original_public_url, new_public_url),
         }
         update_fn = repo_update_map.get(entity_type)
         if update_fn:
-            await update_fn()
+            update_fn()
 
-        await storage.delete(original_key)
+        storage.delete(original_key)

@@ -5,8 +5,8 @@ class ConnectionManager:
     def __init__(self):
         self.active_connections: dict[str, dict[str, list[WebSocket]]] = {}
 
-    async def connect(self, websocket: WebSocket, room_id: str, user_id: str):
-        await websocket.accept()
+    def connect(self, websocket: WebSocket, room_id: str, user_id: str):
+        websocket.accept()
         if room_id not in self.active_connections:
             self.active_connections[room_id] = {}
         if user_id not in self.active_connections[room_id]:
@@ -22,12 +22,12 @@ class ConnectionManager:
             if not self.active_connections[room_id]:
                 del self.active_connections[room_id]
 
-    async def broadcast_to_room(self, room_id: str, message: dict):
+    def broadcast_to_room(self, room_id: str, message: dict):
         if room_id in self.active_connections:
             for user_id, connections in list(self.active_connections[room_id].items()):
                 for connection in list(connections):
                     try:
-                        await connection.send_json(message)
+                        connection.send_json(message)
                     except Exception:
                         self.disconnect(connection, room_id, user_id)
 
