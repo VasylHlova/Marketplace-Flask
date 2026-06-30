@@ -1,7 +1,3 @@
-from typing import Annotated
-
-from fastapi import Depends
-
 from app.policies.common import (
     AllowAllPolicy,
     CanReadOrderPolicy,
@@ -39,8 +35,3 @@ def get_chat_policies() -> PolicySet:
     return PolicySet(read=IsRoomParticipantPolicy())
 
 
-UserPoliciesDep = Annotated[PolicySet, Depends(get_user_policies)]
-ProductPoliciesDep = Annotated[PolicySet, Depends(get_product_policies)]
-OrderPoliciesDep = Annotated[PolicySet, Depends(get_order_policies)]
-OrderItemPoliciesDep = Annotated[PolicySet, Depends(get_order_item_policies)]
-ChatPoliciesDep = Annotated[PolicySet, Depends(get_chat_policies)]

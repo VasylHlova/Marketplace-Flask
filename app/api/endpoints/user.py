@@ -1,62 +1,81 @@
 from typing import Any
 
-from fastapi import APIRouter, status
+from flask import Blueprint, g
+from flask_pydantic import validate
 
-from app.api.dependencies.current_user import CurrentUserDep
-from app.api.dependencies.policies import UserPoliciesDep
-from app.api.dependencies.services import MediaServiceDep, UserServiceDep
+from app.api.dependencies.current_user import require_user
+from app.api.dependencies.policies import get_user_policies
+from app.api.dependencies.services import get_media_service, get_user_service
 from app.schemas.media import UploadUrlRequest, UploadUrlResponse
 from app.schemas.user import UpdatePassword, UserRegister, UserRespond, UserUpdateSelf
+from app.db.database import db
 
-router = APIRouter(prefix="/users", tags=["users"])
-
-
-@router.post("/signup", response_model=UserRespond)
-async def register_user(service: UserServiceDep, user_in: UserRegister) -> Any:
-    return await service.create(email=user_in.email, password=user_in.password, role=user_in.role.value)
+router = Blueprint('user', __name__, url_prefix="/users")
 
 
-@router.get("/self", response_model=UserRespond)
-async def read_user_self(current_user: CurrentUserDep) -> Any:
-    return current_user
+@router.post("/signup")
+@validate()
+def register_user(body: UserRegister) -> Any:
+    service = get_user_service(db.session)
+    user = service.create(email=body.email, password=body.password, role=body.role.value)
+    return UserRespond.model_validate(user)
 
 
-@router.patch("/self", response_model=UserRespond)
-async def update_user_self(
-    service: UserServiceDep,
-    policies: UserPoliciesDep,
-    user_in: UserUpdateSelf,
-    current_user: CurrentUserDep,
-) -> Any:
-    user = await service.get_by_id(current_user.id)
-    policies.update.apply(current_user, user)
-    return await service.update(user_id=current_user.id, update_data=user_in.model_dump(exclude_unset=True))
+@router.get("/self")
+@validate()
+@require_user
+def read_user_self() -> Any:
+    return UserRespond.model_validate(g.current_user)
+
+
+@router.patch("/self")
+@validate()
+@require_user
+def update_user_self(body: UserUpdateSelf) -> Any:
+    service = get_user_service(db.session)
+    policies = get_user_policies()
+    
+    user = service.get_by_id(g.current_user.id)
+    policies.update.apply(g.current_user, user)
+    
+    updated_user = service.update(user_id=g.current_user.id, update_data=body.model_dump(exclude_unset=True))
+    return UserRespond.model_validate(updated_user)
 
 
 @router.patch("/me/password")
-async def update_password(
-    service: UserServiceDep, body: UpdatePassword, current_user: CurrentUserDep
-) -> Any:
-    return await service.update_password(
-        user=current_user, current_password=body.current_password, new_password=body.new_password
+@validate()
+@require_user
+def update_password(body: UpdatePassword) -> Any:
+    service = get_user_service(db.session)
+    
+    updated_user = service.update_password(
+        user=g.current_user, current_password=body.current_password, new_password=body.new_password
     )
+    return UserRespond.model_validate(updated_user)
 
 
-@router.delete("/self", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_user_self(
-    service: UserServiceDep, policies: UserPoliciesDep, current_user: CurrentUserDep
-) -> None:
-    user = await service.get_by_id(current_user.id)
-    policies.delete.apply(current_user, user)
-    await service.delete(user_id=current_user.id)
+@router.delete("/self")
+@validate()
+@require_user
+def delete_user_self() -> Any:
+    service = get_user_service(db.session)
+    policies = get_user_policies()
+    
+    user = service.get_by_id(g.current_user.id)
+    policies.delete.apply(g.current_user, user)
+    service.delete(user_id=g.current_user.id)
+    return "", 204
 
 
-@router.post("/self/avatar-upload-url", response_model=UploadUrlResponse)
-async def get_avatar_upload_url(
-    request: UploadUrlRequest, media_service: MediaServiceDep, current_user: CurrentUserDep
-) -> Any:
-    object_key = f"avatars/{current_user.id}/{request.file_name}"
-    presigned_data = await media_service.generate_presigned_upload_post(
-        object_name=object_key, file_type=request.file_type
+@router.post("/self/avatar-upload-url")
+@validate()
+@require_user
+def get_avatar_upload_url(body: UploadUrlRequest) -> Any:
+    media_service = get_media_service()
+    
+    object_key = f"avatars/{g.current_user.id}/{body.file_name}"
+    presigned_data = media_service.generate_presigned_upload_post(
+        object_name=object_key, file_type=body.file_type
     )
-    return UploadUrlResponse(url=presigned_data["url"], fields=presigned_data["fields"])
+    response = UploadUrlResponse(url=presigned_data["url"], fields=presigned_data["fields"])
+    return response

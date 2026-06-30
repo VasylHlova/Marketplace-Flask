@@ -44,7 +44,7 @@ services:
       - .:/app
       - venv_data:/app/.venv
 
-  fastapi:
+  flask:
     build:
       context: .
       dockerfile: Dockerfile
@@ -94,7 +94,7 @@ services:
     tty: true
     depends_on:
       - minio
-      - fastapi
+      - flask
     env_file:
       - .env
     volumes:
@@ -116,7 +116,7 @@ services:
         - default
       restart: unless-stopped
       depends_on:
-        - fastapi
+        - flask
 
   node-exporter:
     image: prom/node-exporter:latest

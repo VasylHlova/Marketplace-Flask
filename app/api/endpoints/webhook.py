@@ -1,19 +1,20 @@
-from typing import Any
+from flask import Blueprint, request, jsonify
 
-from fastapi import APIRouter, Request
+from app.api.dependencies.services import get_media_service
 
-from app.api.dependencies.services import MediaServiceDep
-
-router = APIRouter(prefix="/webhooks", tags=["webhooks"])
+router = Blueprint("webhook", __name__, url_prefix="/webhooks")
 
 
 @router.post("/minio")
-async def minio_webhook(request: Request, media_service: MediaServiceDep) -> Any:
+def minio_webhook():
     try:
-        payload = await request.json()
+        payload = request.get_json()
+        if payload is None:
+            raise ValueError()
     except Exception:
-        return {"status": "ignored", "detail": "Invalid JSON"}
+        return jsonify({"status": "ignored", "detail": "Invalid JSON"}), 200
 
-    await media_service.process_webhook_payload(payload)
+    media_service = get_media_service()
+    media_service.process_webhook_payload(payload)
 
-    return {"status": "success"}
+    return jsonify({"status": "success"})

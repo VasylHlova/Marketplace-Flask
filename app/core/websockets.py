@@ -1,19 +1,19 @@
-from fastapi import WebSocket
+import json
+from typing import Any
 
 
 class ConnectionManager:
     def __init__(self):
-        self.active_connections: dict[str, dict[str, list[WebSocket]]] = {}
+        self.active_connections: dict[str, dict[str, list[Any]]] = {}
 
-    def connect(self, websocket: WebSocket, room_id: str, user_id: str):
-        websocket.accept()
+    def connect(self, websocket: Any, room_id: str, user_id: str):
         if room_id not in self.active_connections:
             self.active_connections[room_id] = {}
         if user_id not in self.active_connections[room_id]:
             self.active_connections[room_id][user_id] = []
         self.active_connections[room_id][user_id].append(websocket)
 
-    def disconnect(self, websocket: WebSocket, room_id: str, user_id: str):
+    def disconnect(self, websocket: Any, room_id: str, user_id: str):
         if room_id in self.active_connections and user_id in self.active_connections[room_id]:
             if websocket in self.active_connections[room_id][user_id]:
                 self.active_connections[room_id][user_id].remove(websocket)
@@ -27,7 +27,7 @@ class ConnectionManager:
             for user_id, connections in list(self.active_connections[room_id].items()):
                 for connection in list(connections):
                     try:
-                        connection.send_json(message)
+                        connection.send(json.dumps(message))
                     except Exception:
                         self.disconnect(connection, room_id, user_id)
 

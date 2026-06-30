@@ -1,25 +1,30 @@
-from typing import Annotated
+from flask import Blueprint, request, jsonify, make_response
+from flask_pydantic import validate
+from pydantic import BaseModel
 
-from fastapi import APIRouter, Cookie, Depends, Response, status
-from fastapi.security import OAuth2PasswordRequestForm
-
-from app.api.dependencies.services import AuthServiceDep
+from app.api.dependencies.services import get_auth_service
+from app.db.database import db
 from app.core.config import settings
 from app.core.exceptions import UnauthorizedError
 from app.schemas.token import Token
 
-router = APIRouter(tags=["Auth"])
+router = Blueprint("auth", __name__)
+
+
+class AuthForm(BaseModel):
+    username: str
+    password: str
 
 
 @router.post("/login")
-async def login(
-    user_credentials: Annotated[OAuth2PasswordRequestForm, Depends()],
-    service: AuthServiceDep,
-    response: Response,
-) -> Token:
-    access_token, refresh_token = await service.login(
-        email=user_credentials.username, password=user_credentials.password
+@validate()
+def login(form: AuthForm):
+    service = get_auth_service(db.session)
+    access_token, refresh_token = service.login(
+        email=form.username, password=form.password
     )
+    
+    response = jsonify(Token(access_token=access_token).model_dump())
     response.set_cookie(
         key="refresh_token",
         value=refresh_token,
@@ -28,29 +33,32 @@ async def login(
         samesite="lax",
         max_age=30 * 24 * 60 * 60,
     )
-    return Token(access_token=access_token)
+    return response
 
 
-@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-async def logout(
-    response: Response,
-    service: AuthServiceDep,
-    token: Annotated[str | None, Cookie(alias="refresh_token")] = None,
-) -> None:
+@router.post("/logout")
+def logout():
+    token = request.cookies.get("refresh_token")
+    service = get_auth_service(db.session)
+    
     if token:
-        await service.logout(token)
-    response.delete_cookie(key="refresh_token")
+        service.logout(token)
+        
+    response = make_response("", 204)
+    response.delete_cookie("refresh_token")
+    return response
 
 
 @router.post("/refresh")
-async def refresh(
-    response: Response,
-    service: AuthServiceDep,
-    token: Annotated[str | None, Cookie(alias="refresh_token")] = None,
-) -> Token:
+def refresh():
+    token = request.cookies.get("refresh_token")
     if not token:
         raise UnauthorizedError("Refresh token missing")
-    access_token, new_refresh_token = await service.refresh(token)
+        
+    service = get_auth_service(db.session)
+    access_token, new_refresh_token = service.refresh(token)
+    
+    response = jsonify(Token(access_token=access_token).model_dump())
     response.set_cookie(
         key="refresh_token",
         value=new_refresh_token,
@@ -59,4 +67,4 @@ async def refresh(
         samesite="lax",
         max_age=30 * 24 * 60 * 60,
     )
-    return Token(access_token=access_token)
+    return response

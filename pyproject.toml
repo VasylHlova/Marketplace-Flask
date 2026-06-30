@@ -29,6 +29,8 @@ dependencies = [
     "boto3>=1.43.37",
     "prometheus-flask-exporter>=0.23.2",
     "flask-pydantic>=0.14.0",
+    "flask-migrate>=4.1.0",
+    "flask-sock>=0.7.0",
 ]
 
 [dependency-groups]

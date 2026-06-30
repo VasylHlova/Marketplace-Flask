@@ -6,7 +6,7 @@ scrape_configs:
     static_configs:
       - targets: ['localhost:9090']
 
-  - job_name: 'fastapi'
+  - job_name: 'flask'
     static_configs:
       - targets: ['fastapi:8000']
 

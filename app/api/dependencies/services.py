@@ -1,8 +1,5 @@
-from typing import Annotated
+from sqlalchemy.orm import Session
 
-from fastapi import Depends
-
-from app.api.dependencies.db import AsyncSessionDep
 from app.db.redis import redis_client
 from app.repositories import ProductRepository, UserRepository
 from app.repositories.chat import ChatMessageRepository, ChatRoomRepository
@@ -26,24 +23,24 @@ from app.services import (
 )
 
 
-def get_user_service(session: AsyncSessionDep) -> UserServiceProtocol:
+def get_user_service(session: Session) -> UserServiceProtocol:
     repo = UserRepository(session)
     return UserService(repo=repo)
 
 
-def get_product_service(session: AsyncSessionDep) -> ProductServiceProtocol:
+def get_product_service(session: Session) -> ProductServiceProtocol:
     repo = ProductRepository(session)
     return ProductService(repo=repo)
 
 
-def get_order_service(session: AsyncSessionDep) -> OrderServiceProtocol:
+def get_order_service(session: Session) -> OrderServiceProtocol:
     order_repo = OrderRepository(session)
     order_item_repo = OrderItemRepository(session)
     product_repo = ProductRepository(session)
     return OrderService(order_repo=order_repo, order_item_repo=order_item_repo, product_repo=product_repo)
 
 
-def get_order_item_service(session: AsyncSessionDep) -> OrderItemServiceProtocol:
+def get_order_item_service(session: Session) -> OrderItemServiceProtocol:
     order_repo = OrderRepository(session)
     order_item_repo = OrderItemRepository(session)
     product_repo = ProductRepository(session)
@@ -52,13 +49,13 @@ def get_order_item_service(session: AsyncSessionDep) -> OrderItemServiceProtocol
     )
 
 
-def get_chat_service(session: AsyncSessionDep) -> ChatServiceProtocol:
+def get_chat_service(session: Session) -> ChatServiceProtocol:
     room_repo = ChatRoomRepository(session)
     msg_repo = ChatMessageRepository(session)
     return ChatService(room_repo=room_repo, msg_repo=msg_repo)
 
 
-def get_auth_service(session: AsyncSessionDep) -> AuthServiceProtocol:
+def get_auth_service(session: Session) -> AuthServiceProtocol:
     user_repo = UserRepository(session)
     token_repo = TokenRepository(redis_client)
     return AuthService(user_repo=user_repo, token_repo=token_repo)
@@ -66,12 +63,3 @@ def get_auth_service(session: AsyncSessionDep) -> AuthServiceProtocol:
 
 def get_media_service() -> MediaServiceProtocol:
     return MediaService()
-
-
-UserServiceDep = Annotated[UserServiceProtocol, Depends(get_user_service)]
-ProductServiceDep = Annotated[ProductServiceProtocol, Depends(get_product_service)]
-OrderServiceDep = Annotated[OrderServiceProtocol, Depends(get_order_service)]
-OrderItemServiceDep = Annotated[OrderItemServiceProtocol, Depends(get_order_item_service)]
-ChatServiceDep = Annotated[ChatServiceProtocol, Depends(get_chat_service)]
-AuthServiceDep = Annotated[AuthServiceProtocol, Depends(get_auth_service)]
-MediaServiceDep = Annotated[MediaServiceProtocol, Depends(get_media_service)]
