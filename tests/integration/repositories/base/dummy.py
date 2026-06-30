@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from typing import cast
 
 from sqlalchemy import Column, DateTime, String
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import InstrumentedAttribute
 
 from app.models.base import Base
@@ -20,9 +20,9 @@ class DummyModel(Base):
 
 
 class DummyRepository(CRUDRepository[DummyModel], GetAllByFieldMixin[DummyModel]):
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(self, session: Session) -> None:
         super().__init__(session, DummyModel)
 
-    async def get_all_by_status(self, status: str, limit: int, offset: int):
+    def get_all_by_status(self, status: str, limit: int, offset: int):
         status_col = cast(InstrumentedAttribute, self.model.status)
-        return await self.get_all_by_field(column=status_col, value=status, limit=limit, offset=offset)
+        return self.get_all_by_field(column=status_col, value=status, limit=limit, offset=offset)

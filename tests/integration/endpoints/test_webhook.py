@@ -1,23 +1,21 @@
 import pytest
-from fastapi import status
-from httpx import AsyncClient
+from flask.testing import FlaskClient
 
 
 def _make_payload(key: str, event: str = "s3:ObjectCreated:Put") -> dict:
     return {"Records": [{"eventName": event, "s3": {"object": {"key": key}}}]}
 
 
-@pytest.mark.asyncio
 @pytest.mark.integration
-async def test_minio_webhook_product_triggers_task(async_client: AsyncClient, mocker, faker):
+def test_minio_webhook_product_triggers_task(client: FlaskClient, mocker, faker):
     mock_task = mocker.patch("app.services.media.process_media_task")
     product_id = faker.uuid4()
     payload = _make_payload(f"products/{product_id}/img.jpg")
 
-    response = await async_client.post("/webhooks/minio", json=payload)
+    response = client.post("/webhooks/minio", json=payload)
 
-    assert response.status_code == status.HTTP_200_OK
-    assert response.json() == {"status": "success"}
+    assert response.status_code == 200
+    assert response.json == {"status": "success"}
     mock_task.delay.assert_called_once_with(
         entity_id=product_id,
         entity_type="product",
@@ -25,16 +23,15 @@ async def test_minio_webhook_product_triggers_task(async_client: AsyncClient, mo
     )
 
 
-@pytest.mark.asyncio
 @pytest.mark.integration
-async def test_minio_webhook_avatar_triggers_task(async_client: AsyncClient, mocker, faker):
+def test_minio_webhook_avatar_triggers_task(client: FlaskClient, mocker, faker):
     mock_task = mocker.patch("app.services.media.process_media_task")
     user_id = faker.uuid4()
     payload = _make_payload(f"avatars/{user_id}/avatar.jpg")
 
-    response = await async_client.post("/webhooks/minio", json=payload)
+    response = client.post("/webhooks/minio", json=payload)
 
-    assert response.status_code == status.HTTP_200_OK
+    assert response.status_code == 200
     mock_task.delay.assert_called_once_with(
         entity_id=user_id,
         entity_type="user",
@@ -42,17 +39,16 @@ async def test_minio_webhook_avatar_triggers_task(async_client: AsyncClient, moc
     )
 
 
-@pytest.mark.asyncio
 @pytest.mark.integration
-async def test_minio_webhook_chat_triggers_task(async_client: AsyncClient, mocker, faker):
+def test_minio_webhook_chat_triggers_task(client: FlaskClient, mocker, faker):
     mock_task = mocker.patch("app.services.media.process_media_task")
     room_id = faker.uuid4()
     user_id = faker.uuid4()
     key = f"chats/{room_id}/{user_id}/photo.jpg"
 
-    response = await async_client.post("/webhooks/minio", json=_make_payload(key))
+    response = client.post("/webhooks/minio", json=_make_payload(key))
 
-    assert response.status_code == status.HTTP_200_OK
+    assert response.status_code == 200
     mock_task.delay.assert_called_once_with(
         entity_id=room_id,
         entity_type="chat",
@@ -60,53 +56,49 @@ async def test_minio_webhook_chat_triggers_task(async_client: AsyncClient, mocke
     )
 
 
-@pytest.mark.asyncio
 @pytest.mark.integration
-async def test_minio_webhook_ignores_webp(async_client: AsyncClient, mocker, faker):
+def test_minio_webhook_ignores_webp(client: FlaskClient, mocker, faker):
     mock_task = mocker.patch("app.services.media.process_media_task")
     product_id = faker.uuid4()
 
-    response = await async_client.post(
+    response = client.post(
         "/webhooks/minio", json=_make_payload(f"products/{product_id}/img.webp")
     )
 
-    assert response.status_code == status.HTTP_200_OK
+    assert response.status_code == 200
     mock_task.delay.assert_not_called()
 
 
-@pytest.mark.asyncio
 @pytest.mark.integration
-async def test_minio_webhook_ignores_delete_event(async_client: AsyncClient, mocker, faker):
+def test_minio_webhook_ignores_delete_event(client: FlaskClient, mocker, faker):
     mock_task = mocker.patch("app.services.media.process_media_task")
     product_id = faker.uuid4()
 
-    response = await async_client.post(
+    response = client.post(
         "/webhooks/minio",
         json=_make_payload(f"products/{product_id}/img.jpg", event="s3:ObjectRemoved:Delete"),
     )
 
-    assert response.status_code == status.HTTP_200_OK
+    assert response.status_code == 200
     mock_task.delay.assert_not_called()
 
 
-@pytest.mark.asyncio
 @pytest.mark.integration
-async def test_minio_webhook_empty_payload(async_client: AsyncClient, mocker):
+def test_minio_webhook_empty_payload(client: FlaskClient, mocker):
     mock_task = mocker.patch("app.services.media.process_media_task")
 
-    response = await async_client.post("/webhooks/minio", json={})
+    response = client.post("/webhooks/minio", json={})
 
-    assert response.status_code == status.HTTP_200_OK
+    assert response.status_code == 200
     mock_task.delay.assert_not_called()
 
 
-@pytest.mark.asyncio
 @pytest.mark.integration
-async def test_minio_webhook_invalid_json(async_client: AsyncClient):
-    response = await async_client.post(
+def test_minio_webhook_invalid_json(client: FlaskClient):
+    response = client.post(
         "/webhooks/minio",
-        content=b"not json at all",
+        data=b"not json at all",
         headers={"Content-Type": "application/json"},
     )
-    assert response.status_code == status.HTTP_200_OK
-    assert response.json() == {"status": "ignored", "detail": "Invalid JSON"}
+    assert response.status_code == 200
+    assert response.json == {"status": "ignored", "detail": "Invalid JSON"}

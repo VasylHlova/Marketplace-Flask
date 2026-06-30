@@ -33,13 +33,12 @@ def test_get_media_config_unknown_returns_none():
     assert config is None
 
 
-@pytest.mark.asyncio
 @pytest.mark.unit
-async def test_process_media_product(dummy_storage, dummy_media_repo, faker):
+def test_process_media_product(dummy_storage, dummy_media_repo, faker):
     product_id = faker.uuid4()
     key = f"products/{product_id}/original.png"
 
-    await process_media(product_id, "product", key, dummy_storage, dummy_media_repo)
+    process_media(product_id, "product", key, dummy_storage, dummy_media_repo)
 
     assert dummy_storage.downloads[0][0] == key
     uploaded_key, _, uploaded_mime = dummy_storage.uploads[0]
@@ -53,13 +52,12 @@ async def test_process_media_product(dummy_storage, dummy_media_repo, faker):
     assert saved_url.endswith(f"products/{product_id}/original.webp")
 
 
-@pytest.mark.asyncio
 @pytest.mark.unit
-async def test_process_media_user_avatar(dummy_storage, dummy_media_repo, faker):
+def test_process_media_user_avatar(dummy_storage, dummy_media_repo, faker):
     user_id = faker.uuid4()
     key = f"avatars/{user_id}/avatar.png"
 
-    await process_media(user_id, "user", key, dummy_storage, dummy_media_repo)
+    process_media(user_id, "user", key, dummy_storage, dummy_media_repo)
 
     assert dummy_storage.downloads[0][0] == key
     uploaded_key, _, uploaded_mime = dummy_storage.uploads[0]
@@ -73,14 +71,13 @@ async def test_process_media_user_avatar(dummy_storage, dummy_media_repo, faker)
     assert saved_url.endswith(f"avatars/{user_id}/avatar.webp")
 
 
-@pytest.mark.asyncio
 @pytest.mark.unit
-async def test_process_media_chat_attachment(dummy_storage, dummy_media_repo, faker):
+def test_process_media_chat_attachment(dummy_storage, dummy_media_repo, faker):
     room_id = faker.uuid4()
     user_id = faker.uuid4()
     key = f"chats/{room_id}/{user_id}/photo.png"
 
-    await process_media(room_id, "chat", key, dummy_storage, dummy_media_repo)
+    process_media(room_id, "chat", key, dummy_storage, dummy_media_repo)
 
     assert dummy_storage.downloads[0][0] == key
     uploaded_key, _, uploaded_mime = dummy_storage.uploads[0]
@@ -94,9 +91,8 @@ async def test_process_media_chat_attachment(dummy_storage, dummy_media_repo, fa
     assert new_url.endswith(f"chats/{room_id}/{user_id}/photo.webp")
 
 
-@pytest.mark.asyncio
 @pytest.mark.unit
-async def test_process_media_unknown_type_skipped(dummy_media_repo, faker, tmp_path, mocker):
+def test_process_media_unknown_type_skipped(dummy_media_repo, faker, tmp_path, mocker):
     from tests.unit.dummies import DummyStorageClient
 
     pdf_bytes = b"%PDF-1.4 fake pdf content"
@@ -107,32 +103,30 @@ async def test_process_media_unknown_type_skipped(dummy_media_repo, faker, tmp_p
     mocker.patch("app.core.media.filetype.guess", return_value=mock_kind)
 
     entity_id = faker.uuid4()
-    await process_media(entity_id, "product", f"products/{entity_id}/doc.pdf", storage, dummy_media_repo)
+    process_media(entity_id, "product", f"products/{entity_id}/doc.pdf", storage, dummy_media_repo)
 
     assert len(storage.uploads) == 0
     assert len(storage.deletes) == 0
     assert len(dummy_media_repo.product_updates) == 0
 
 
-@pytest.mark.asyncio
 @pytest.mark.unit
-async def test_process_media_strips_public_url_prefix(dummy_storage, dummy_media_repo, faker):
+def test_process_media_strips_public_url_prefix(dummy_storage, dummy_media_repo, faker):
     product_id = faker.uuid4()
     raw_key = f"products/{product_id}/img.png"
     full_url = f"{settings.MINIO_PUBLIC_URL}/{settings.MINIO_BUCKET_NAME}/{raw_key}"
 
-    await process_media(product_id, "product", full_url, dummy_storage, dummy_media_repo)
+    process_media(product_id, "product", full_url, dummy_storage, dummy_media_repo)
 
     assert dummy_storage.downloads[0][0] == raw_key
 
 
-@pytest.mark.asyncio
 @pytest.mark.unit
-async def test_process_media_unknown_entity_type(dummy_storage, dummy_media_repo, faker):
+def test_process_media_unknown_entity_type(dummy_storage, dummy_media_repo, faker):
     product_id = faker.uuid4()
     key = f"products/{product_id}/img.png"
 
-    await process_media(product_id, "unknown_type", key, dummy_storage, dummy_media_repo)
+    process_media(product_id, "unknown_type", key, dummy_storage, dummy_media_repo)
 
     assert len(dummy_storage.uploads) == 1
     assert len(dummy_storage.deletes) == 1
@@ -141,14 +135,13 @@ async def test_process_media_unknown_entity_type(dummy_storage, dummy_media_repo
     assert len(dummy_media_repo.chat_updates) == 0
 
 
-@pytest.mark.asyncio
 @pytest.mark.unit
-async def test_process_media_invalid_file(dummy_storage, dummy_media_repo, faker, mocker):
+def test_process_media_invalid_file(dummy_storage, dummy_media_repo, faker, mocker):
     mocker.patch("app.core.media.filetype.guess", return_value=None)
     product_id = faker.uuid4()
     key = f"products/{product_id}/img.png"
     with pytest.raises(ValueError, match="Could not determine file type"):
-        await process_media(product_id, "product", key, dummy_storage, dummy_media_repo)
+        process_media(product_id, "product", key, dummy_storage, dummy_media_repo)
 
 
 @pytest.mark.unit

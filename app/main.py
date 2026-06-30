@@ -16,11 +16,11 @@ def create_app():
     app.config["SQLALCHEMY_DATABASE_URI"] = settings.SQLALCHEMY_DATABASE_URI
 
     app.register_blueprint(auth.router)
-    app.register_blueprint(seller.router)
-    app.register_blueprint(chat.router)
-    app.register_blueprint(order.router)
-    app.register_blueprint(product.router)
-    app.register_blueprint(user.router)
+    app.register_blueprint(seller.router, url_prefix="/sellers")
+    app.register_blueprint(chat.router, url_prefix="/chat")
+    app.register_blueprint(order.router, url_prefix="/orders")
+    app.register_blueprint(product.router, url_prefix="/products")
+    app.register_blueprint(user.router, url_prefix="/users")
     app.register_blueprint(webhook.router)
 
     db.init_app(app)

@@ -34,7 +34,7 @@ class AuthService:
             LOGIN_ATTEMPTS.labels(status="error_not_found").inc()
             raise UnauthorizedError("User not found")
 
-        verified = to_thread.run_sync(lambda: verify_password(password, db_user.password))
+        verified = verify_password(password, db_user.password)
         if not verified:
             logger.warning(f"Authentication failed: Invalid credentials ({email})")
             LOGIN_ATTEMPTS.labels(status="error_invalid_credentials").inc()

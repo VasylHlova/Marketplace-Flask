@@ -16,33 +16,33 @@ class MediaService:
     def generate_presigned_upload_post(self, object_name: str, file_type: str) -> dict:
         logger.info(f"Generating presigned upload post for object: {object_name} with type: {file_type}")
         max_size = settings.VIDEO_MAX_SIZE if file_type.startswith("video/") else settings.IMAGE_MAX_SIZE
-        with minio_session.client(
+        client = minio_session.client(
             "s3",
             endpoint_url=settings.MINIO_URL,
             aws_access_key_id=settings.MINIO_ROOT_USER,
             aws_secret_access_key=settings.MINIO_ROOT_PASSWORD,
-        ) as client:
-            return client.generate_presigned_post(
-                Bucket=settings.MINIO_BUCKET_NAME,
-                Key=object_name,
-                Fields={"Content-Type": file_type},
-                Conditions=[{"Content-Type": file_type}, ["content-length-range", 1, max_size]],
-                ExpiresIn=settings.PRSIGNED_URL_TTL,
-            )
+        )
+        return client.generate_presigned_post(
+            Bucket=settings.MINIO_BUCKET_NAME,
+            Key=object_name,
+            Fields={"Content-Type": file_type},
+            Conditions=[{"Content-Type": file_type}, ["content-length-range", 1, max_size]],
+            ExpiresIn=settings.PRSIGNED_URL_TTL,
+        )
 
     def upload_file(self, object_name: str, file_data: bytes, file_type: str) -> str:
         logger.info(f"Uploading file {object_name} to minio")
-        with minio_session.client(
+        client = minio_session.client(
             "s3",
             endpoint_url=settings.MINIO_URL,
             aws_access_key_id=settings.MINIO_ROOT_USER,
             aws_secret_access_key=settings.MINIO_ROOT_PASSWORD,
-        ) as client:
-            client.put_object(
-                Bucket=settings.MINIO_BUCKET_NAME, Key=object_name, Body=file_data, ContentType=file_type
-            )
-            public_url = f"{settings.MINIO_PUBLIC_URL}/{settings.MINIO_BUCKET_NAME}/{object_name}"
-            return public_url
+        )
+        client.put_object(
+            Bucket=settings.MINIO_BUCKET_NAME, Key=object_name, Body=file_data, ContentType=file_type
+        )
+        public_url = f"{settings.MINIO_PUBLIC_URL}/{settings.MINIO_BUCKET_NAME}/{object_name}"
+        return public_url
 
     def process_webhook_payload(self, payload: dict) -> None:
         logger.info("Processing webhook payload from MinIO")

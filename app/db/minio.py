@@ -1,3 +1,3 @@
-import aioboto3  # type: ignore[import-untyped]
+import boto3
 
-minio_session = aioboto3.Session()
+minio_session = boto3.Session()

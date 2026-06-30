@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "tech1"
-description = "FastAPI project template with async SQLite, JWT auth, Alembic, and a clean layered architecture."
+description = "Flask project template with async SQLite, JWT auth, Alembic, and a clean layered architecture."
 version = "2026.0.0"
 requires-python = ">= 3.12"
 
@@ -31,6 +31,7 @@ dependencies = [
     "flask-pydantic>=0.14.0",
     "flask-migrate>=4.1.0",
     "flask-sock>=0.7.0",
+    "email-validator>=2.3.0",
 ]
 
 [dependency-groups]

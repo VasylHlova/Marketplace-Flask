@@ -48,10 +48,10 @@ def update_user_self(body: UserUpdateSelf) -> Any:
 def update_password(body: UpdatePassword) -> Any:
     service = get_user_service(db.session)
     
-    updated_user = service.update_password(
+    service.update_password(
         user=g.current_user, current_password=body.current_password, new_password=body.new_password
     )
-    return UserRespond.model_validate(updated_user)
+    return UserRespond.model_validate(g.current_user)
 
 
 @router.delete("/self")

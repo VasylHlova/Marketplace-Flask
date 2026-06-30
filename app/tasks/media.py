@@ -2,12 +2,11 @@ from datetime import UTC, datetime, timedelta
 
 from app.core.celery import celery_app
 from app.core.config import settings
-from app.db.database import sync_session
+from app.db.database import db
 from app.repositories.base.protocols import MediaRepositoryProtocol
 from app.repositories.media import SqlMediaRepository
 from app.storages.client import MinioStorageClient
 from app.storages.protocols import StorageClientProtocol
-
 
 def _cleanup_orphaned_media(storage: StorageClientProtocol, repo: MediaRepositoryProtocol):
     active_urls = repo.get_active_urls()
@@ -29,8 +28,10 @@ def _run_cleanup_orphaned_media_task():
         user=settings.MINIO_ROOT_USER,
         password=settings.MINIO_ROOT_PASSWORD,
     )
-    with sync_session() as session:
-        repo = SqlMediaRepository(session)
+    from app.main import create_app
+    flask_app = create_app()
+    with flask_app.app_context():
+        repo = SqlMediaRepository(db.session)
         _cleanup_orphaned_media(storage, repo)
 
 

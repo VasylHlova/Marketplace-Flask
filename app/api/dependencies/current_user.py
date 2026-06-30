@@ -60,7 +60,7 @@ def require_role(role: UserRole):
                 raise ForbiddenError("Only authorized roles can perform this action")
             g.current_user = user
             return f(*args, **kwargs)
-        return decorator
+        return decorated
     return decorator
 
 

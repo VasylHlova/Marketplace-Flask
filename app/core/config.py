@@ -34,11 +34,11 @@ class Settings(BaseSettings):
     @property
     def SQLALCHEMY_DATABASE_URI(self) -> str:
         db_path = BASE_DIR / self.SQLITE_DB
-        return f"sqlite+aiosqlite:///{db_path}"
+        return f"sqlite:///{db_path}"
 
     @property
     def TEST_DATABASE_URI(self) -> str:
-        return "sqlite+aiosqlite:///:memory:"
+        return "sqlite:///:memory:"
 
     @computed_field  # type: ignore[prop-decorator]
     @property

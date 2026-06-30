@@ -1,6 +1,5 @@
 import uuid
 
-from anyio import to_thread
 from loguru import logger
 
 from app.core.exceptions import BadRequestError, ConflictError, DatabaseError, NotFoundError
@@ -20,7 +19,7 @@ class UserService:
         if existing:
             logger.warning(f"User creation failed: Email {email} already exists")
             raise ConflictError("User with this email already exists")
-        hashed_password = to_thread.run_sync(lambda: get_password_hash(password))
+        hashed_password = get_password_hash(password)
         try:
             user = self._repo.create({"email": email, "password": hashed_password, "role": role})
             self._repo.commit()
@@ -40,9 +39,7 @@ class UserService:
             logger.warning(f"Update failed: User {user_id} not found")
             raise NotFoundError("User not found")
         if "password" in update_data:
-            update_data["password"] = to_thread.run_sync(
-                lambda: get_password_hash(update_data.pop("password"))
-            )
+            update_data["password"] = get_password_hash(update_data.pop("password"))
         if "email" in update_data:
             existing_user = self._repo.get_by_email(update_data["email"])
             if existing_user and existing_user.id != user.id:
@@ -90,14 +87,14 @@ class UserService:
 
     def update_password(self, user: User, current_password: str, new_password: str) -> None:
         logger.info(f"Updating password for user {user.id}")
-        verified = to_thread.run_sync(lambda: verify_password(current_password, user.password))
+        verified = verify_password(current_password, user.password)
         if not verified:
             logger.warning(f"Password update failed for user {user.id}: Incorrect password")
             raise BadRequestError("Incorrect password")
         if current_password == new_password:
             logger.warning(f"Password update failed for user {user.id}: New password same as current")
             raise ConflictError("New password cannot be the same as the current one")
-        hashed_password = to_thread.run_sync(lambda: get_password_hash(new_password))
+        hashed_password = get_password_hash(new_password)
         try:
             self._repo.update(user, {"password": hashed_password})
             self._repo.commit()

@@ -103,4 +103,4 @@ def read_order_items(order_id: str) -> Any:
     policies.item.apply(g.current_user, order)
     
     items = service.get_items(order_id=order_id, limit=limit, offset=offset)
-    return [OrderItemRespond.model_validate(item) for item in items]
+    return [OrderItemRespond.model_validate(item).model_dump() for item in items]

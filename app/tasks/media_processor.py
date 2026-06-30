@@ -3,10 +3,9 @@ from botocore.exceptions import BotoCoreError, ClientError  # type: ignore[impor
 from app.core.celery import celery_app
 from app.core.config import settings
 from app.core.media import process_media
-from app.db.database import sync_session
+from app.db.database import db
 from app.repositories.media import SqlMediaRepository
 from app.storages.client import MinioStorageClient
-
 
 def _run(entity_id: str, entity_type: str, original_media_path: str) -> None:
     storage = MinioStorageClient(
@@ -15,8 +14,10 @@ def _run(entity_id: str, entity_type: str, original_media_path: str) -> None:
         user=settings.MINIO_ROOT_USER,
         password=settings.MINIO_ROOT_PASSWORD,
     )
-    with sync_session() as session:
-        repo = SqlMediaRepository(session)
+    from app.main import create_app
+    flask_app = create_app()
+    with flask_app.app_context():
+        repo = SqlMediaRepository(db.session)
         process_media(entity_id, entity_type, original_media_path, storage, repo)
 
 
