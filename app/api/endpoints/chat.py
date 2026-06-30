@@ -1,7 +1,7 @@
 from flask import Blueprint, request, g
 from flask_sock import Sock
 from flask_pydantic import validate
-from pydantic import BaseModel, ValidationError
+from pydantic import ValidationError
 import json
 import jwt
 
@@ -11,7 +11,7 @@ from app.api.dependencies.services import get_chat_service, get_media_service
 from app.core.exceptions import ForbiddenError, UnauthorizedError, NotFoundError
 from app.core.websockets import websocket_manager
 from app.db.database import db
-from app.schemas.chat import ChatMessageCreate, ChatMessageRespond, ChatRoomCreate, ChatRoomRespond
+from app.schemas.chat import ChatMessageCreate, ChatMessageRespond, ChatRoomCreate, ChatRoomRespond, ChatHistoryQuery
 from app.schemas.media import UploadUrlRequest, UploadUrlResponse
 from app.models.user import User
 from app.core.config import settings
@@ -28,11 +28,6 @@ def create_chat_room(body: ChatRoomCreate):
     service = get_chat_service(db.session)
     room = service.create_room(body.seller_id, g.current_user)
     return ChatRoomRespond.model_validate(room), 201
-
-
-class ChatHistoryQuery(BaseModel):
-    limit: int = 50
-    offset: int = 0
 
 
 @router.get("/<room_id>/history")

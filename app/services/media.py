@@ -52,14 +52,18 @@ class MediaService:
 
         for record in records:
             event_name = record.get("eventName", "")
+            logger.info(f"Webhook event: {event_name}")
             if not event_name.startswith("s3:ObjectCreated:"):
                 continue
 
-            key = record.get("s3", {}).get("object", {}).get("key", "")
+            import urllib.parse
+            key = urllib.parse.unquote(record.get("s3", {}).get("object", {}).get("key", ""))
+            logger.info(f"Webhook key: {key}")
             if not key or key.endswith((".webp", ".webm")):
                 continue
 
             parts = key.split("/")
+            logger.info(f"Webhook parts: {parts}")
             if len(parts) < 3:
                 continue
 

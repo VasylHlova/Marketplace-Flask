@@ -1,7 +1,6 @@
 from typing import Optional
 from flask import Blueprint, g
 from flask_pydantic import validate
-from pydantic import BaseModel
 
 from app.db.database import db
 from app.api.dependencies.current_user import require_user, require_seller
@@ -9,16 +8,9 @@ from app.api.dependencies.policies import get_product_policies
 from app.api.dependencies.services import get_product_service, get_media_service
 from app.core.enums.user import UserRole
 from app.schemas.media import UploadUrlRequest
-from app.schemas.product import ProductCreate, ProductOwner, ProductPublic, ProductsPublic, ProductUpdate
+from app.schemas.product import ProductCreate, ProductOwner, ProductPublic, ProductsPublic, ProductUpdate, ProductQuery, SearchQuery
 
 router = Blueprint("product", __name__, url_prefix="/products")
-
-
-class ProductQuery(BaseModel):
-    offset: int = 0
-    limit: int = 100
-    min_price: Optional[float] = None
-    max_price: Optional[float] = None
 
 
 @router.route("/", methods=["GET"])
@@ -45,12 +37,6 @@ def create_product(body: ProductCreate):
         description=body.description,
     )
     return ProductOwner.model_validate(product_obj), 201
-
-
-class SearchQuery(BaseModel):
-    query: str = ""
-    offset: int = 0
-    limit: int = 100
 
 
 @router.route("/search", methods=["GET"])

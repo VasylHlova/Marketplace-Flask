@@ -8,7 +8,7 @@ done
 /usr/bin/mc mb --ignore-existing myminio/marketplace-media || true
 /usr/bin/mc anonymous set public myminio/marketplace-media
 
-until /usr/bin/mc admin config set myminio notify_webhook:1 endpoint="http://flask:8000/api/v1/webhooks/minio" queue_limit="10"; do
+until /usr/bin/mc admin config set myminio notify_webhook:1 endpoint="http://flask:8000/webhooks/minio" queue_limit="10"; do
   echo 'Waiting for webhook config...'
   sleep 2
 done

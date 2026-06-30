@@ -49,3 +49,16 @@ class ProductOwner(ProductBase):
 class ProductsOwner(BaseModel):
     data: list[ProductOwner]
     count: int
+
+
+class ProductQuery(BaseModel):
+    offset: int = 0
+    limit: int = 100
+    min_price: float | None = None
+    max_price: float | None = None
+
+
+class SearchQuery(BaseModel):
+    query: str = ""
+    offset: int = 0
+    limit: int = 100

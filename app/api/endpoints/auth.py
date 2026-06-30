@@ -1,19 +1,13 @@
 from flask import Blueprint, request, jsonify, make_response
 from flask_pydantic import validate
-from pydantic import BaseModel
 
 from app.api.dependencies.services import get_auth_service
 from app.db.database import db
 from app.core.config import settings
 from app.core.exceptions import UnauthorizedError
-from app.schemas.token import Token
+from app.schemas.token import Token, AuthForm
 
 router = Blueprint("auth", __name__)
-
-
-class AuthForm(BaseModel):
-    username: str
-    password: str
 
 
 @router.post("/login")
